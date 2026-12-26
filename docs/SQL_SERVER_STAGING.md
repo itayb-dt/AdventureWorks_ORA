@@ -2,6 +2,8 @@
 
 This guide creates a local SQL Server 2025 container and restores Microsoft's AdventureWorks2025 OLTP backup. SQL Server is a staging source for the Oracle conversion; the Oracle database will not depend on this container at runtime.
 
+This is an infrequent setup: do it once to prepare the source database, or repeat it if the staging environment breaks or Microsoft publishes a newer sample version. It is not part of routine Oracle development.
+
 The container appears under **Containers** in Rancher Desktop. It is a Docker container, not a separate VM.
 
 ## Prerequisites
@@ -133,6 +135,8 @@ For the current AdventureWorks2025 backup, expected results include:
 - State: `ONLINE`
 - User tables: **71**
 - Enabled and trusted foreign keys: **90**
+- Total rows across user tables: **760,167**
+- Nonempty tables: **70**; the only empty table is `dbo.ErrorLog`
 - Rows in `Sales.SalesOrderHeader`: **31,465**
 - Rows in `Production.Product`: **504**
 - Rows in `Person.Person`: **19,972**
@@ -141,7 +145,27 @@ For the current AdventureWorks2025 backup, expected results include:
 - Total database file allocation: approximately **336 MB**
 - `sp_spaceused` reports approximately **221,152 KB reserved** and **48.03 MB unallocated**
 
-Allocated file sizes can vary after database growth or if the backup changes. To list table names:
+Allocated file sizes can vary after database growth or if the backup changes.
+
+To check row counts for every table without scanning the table contents, query SQL Server's partition statistics:
+
+```sql
+SELECT s.name AS schema_name,
+       t.name AS table_name,
+       COALESCE(SUM(p.row_count), 0) AS row_count
+FROM sys.tables AS t
+JOIN sys.schemas AS s ON s.schema_id = t.schema_id
+LEFT JOIN sys.dm_db_partition_stats AS p
+  ON p.object_id = t.object_id
+ AND p.index_id IN (0, 1)
+WHERE t.is_ms_shipped = 0
+GROUP BY s.name, t.name
+ORDER BY s.name, t.name;
+```
+
+For the current backup, all tables except `dbo.ErrorLog` should have rows. The aggregate row count above is an exact `COUNT_BIG(*)` total from this restored copy; partition-statistics counts are intended as a quick verification and can be refreshed by SQL Server after modifications.
+
+To list table names:
 
 ```bash
 docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \

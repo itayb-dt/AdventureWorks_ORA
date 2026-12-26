@@ -1,0 +1,15 @@
+services:
+  oracle-free:
+    image: container-registry.oracle.com/database/free:latest
+    container_name: adventureworks-oracle-free
+    environment:
+      ORACLE_PWD: ${ORACLE_PWD:?Set ORACLE_PWD in .env}
+      ORACLE_CHARACTERSET: AL32UTF8
+    ports:
+      - "${ORACLE_HOST_PORT:-1521}:1521"
+    volumes:
+      - oracle_free_data:/opt/oracle/oradata
+    restart: unless-stopped
+
+volumes:
+  oracle_free_data:

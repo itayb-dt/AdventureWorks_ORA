@@ -35,7 +35,7 @@ Monitoring demonstrations should include both normal activity and controlled sce
 
 ## Project status
 
-The repository currently contains project documentation and the SQL Server staging Compose configuration. Oracle schema creation, seed data, and Oracle build scripts have not yet been published.
+The first Oracle schema release creates six AdventureWorks domain owners and 71 empty tables with 486 columns. Primary/unique keys, foreign keys, and static check constraints are provided separately. Seed data and views, functions, procedures, and triggers are not included yet. See [the Oracle schema mapping](docs/ORACLE_SCHEMA_MAPPING.md) for datatype adaptations and current limitations.
 
 ## Intended scope
 
@@ -47,7 +47,7 @@ The sample database will model the main AdventureWorks business areas as closely
 - **Purchasing** - vendors, purchase orders, and vendor relationships
 - **Sales** - customers, stores, sales orders, territories, and sales people
 
-Future releases may add views, stored procedures, functions, triggers, indexes, constraints, and a larger data set.
+Future releases may add views, stored procedures, functions, triggers, indexes, and a larger data set.
 
 ## Microsoft source reference
 
@@ -71,172 +71,15 @@ The recommended build process uses SQL Server only as a staging source. It does 
 2. Download and restore the latest `AdventureWorks2025` OLTP backup.
 3. Inspect or generate Oracle-compatible table and column definitions from the staging database.
 4. Create the Oracle schemas and tables.
-5. Upload the source data in dependency-safe batches.
-6. Add primary keys, foreign keys, unique constraints, and check constraints.
+5. Upload source data in dependency-safe batches when seed-data support is added.
+6. Add primary keys, foreign keys, unique constraints, and check constraints after a bulk load, or immediately for the current empty schema.
 7. Create indexes and views.
 8. Validate row counts and relationships.
 9. Export or package the resulting Oracle scripts and seed data.
 
-Creating referential constraints after the data load is intentional. It makes bulk loading predictable and allows a failed import to be corrected before relationships are enabled. Oracle constraints should still be enabled and enforced in the completed database.
+Creating referential constraints after a future data load is intentional. It makes bulk loading predictable and allows a failed import to be corrected before relationships are enabled. For the current empty schema, run the constraint script immediately after creating the tables. Oracle constraints should be enabled and enforced in the completed database.
 
 This staged approach provides a reliable starting point for implementing the Oracle model while avoiding direct dependency on SQL Server-specific data types, procedures, or backup formats.
-
-## Create the SQL Server 2025 staging environment
-
-Docker is used only to restore the Microsoft sample and generate the Oracle conversion inputs. The resulting Oracle database does not require SQL Server.
-
-For a standalone step-by-step guide to creating the container, restoring the backup, checking database size and table counts, and connecting from a client, see [SQL Server 2025 staging environment](docs/SQL_SERVER_STAGING.md).
-
-### 1. Install Docker
-
-Install and start Docker Desktop or Rancher Desktop for macOS. Rancher Desktop must use its Moby (`dockerd`) container engine for the Docker CLI and Compose instructions below.
-
-Verify the installation:
-
-```bash
-docker --version
-docker info
-```
-
-For Apple Silicon Macs, the SQL Server Linux image runs as `linux/amd64` under emulation. Enable Rosetta or the equivalent virtualization setting in Docker Desktop or Rancher Desktop if the container cannot start.
-
-### 2. Use the Docker Compose file
-
-The repository includes [`scripts/staging/docker-compose.yml`](scripts/staging/docker-compose.yml). It defines a SQL Server 2025 Developer container, maps port `1433`, persists database files in a named volume, and mounts `scripts/staging/backup` for the downloaded backup.
-
-`AdventureWorks123!` is a test-only password. It meets SQL Server password complexity requirements and must be changed for any shared or publicly accessible environment.
-
-### 3. Download the AdventureWorks2025 backup
-
-From the repository root, create the staging backup directory and download the latest OLTP backup:
-
-```bash
-mkdir -p scripts/staging/backup
-curl -L \
-  -o scripts/staging/backup/AdventureWorks2025.bak \
-  https://github.com/Microsoft/sql-server-samples/releases/download/adventureworks/AdventureWorks2025.bak
-ls -lh scripts/staging/backup/AdventureWorks2025.bak
-```
-
-### 4. Start SQL Server
-
-Change to `scripts/staging/`, then start the container:
-
-```bash
-cd scripts/staging
-docker compose up -d
-docker compose ps
-```
-
-Allow the container up to one minute to initialize. Check the SQL Server log:
-
-```bash
-docker compose logs --tail=100 sqlserver
-```
-
-The container is ready when SQL Server reports that it is accepting connections.
-
-To stop and start the environment:
-
-```bash
-docker compose stop
-docker compose start
-```
-
-The named volume retains the database between restarts. To remove both the container and its database volume:
-
-```bash
-docker compose down -v
-```
-
-This is destructive and should only be used when the staging database may be discarded.
-
-### 5. Verify the SQL Server connection
-
-Connect with SQL Server's `sqlcmd` tool inside the container:
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -Q "SELECT @@VERSION;"
-```
-
-If `sqlcmd` uses the older tool path in a published image, try:
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -Q "SELECT @@VERSION;"
-```
-
-The host can also connect through port `1433` with Azure Data Studio, Visual Studio Code, or another SQL Server client.
-
-### 6. Restore AdventureWorks2025
-
-Inspect the backup metadata:
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -Q "RESTORE HEADERONLY FROM DISK='/var/opt/mssql/backup/AdventureWorks2025.bak';"
-```
-
-Restore the database. The current AdventureWorks2025 backup uses the logical file names `AdventureWorks` and `AdventureWorks_log`:
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -Q "RESTORE DATABASE [AdventureWorks2025] FROM DISK='/var/opt/mssql/backup/AdventureWorks2025.bak' WITH FILE=1, MOVE 'AdventureWorks' TO '/var/opt/mssql/data/AdventureWorks2025.mdf', MOVE 'AdventureWorks_log' TO '/var/opt/mssql/data/AdventureWorks2025_log.ldf', NOUNLOAD, REPLACE, STATS=5;"
-```
-
-The logical data and log file names can vary between releases. If the restore reports a mismatch, run `RESTORE FILELISTONLY` first and use the logical names returned for the `MOVE` clauses:
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -Q "RESTORE FILELISTONLY FROM DISK='/var/opt/mssql/backup/AdventureWorks2025.bak';"
-```
-
-### 7. Validate the restored database
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -d AdventureWorks2025 \
-  -Q "SELECT name FROM sys.tables ORDER BY name;"
-```
-
-Verify a known business table:
-
-```bash
-docker compose exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost \
-  -U sa \
-  -P 'AdventureWorks123!' \
-  -C \
-  -d AdventureWorks2025 \
-  -Q "SELECT TOP (10) * FROM Sales.SalesOrderHeader;"
-```
-
-After validation, inspect SQL Server metadata to generate Oracle definitions. The staging database can be used to export table definitions, constraints, indexes, and seed data, but Oracle DDL must be written and validated separately.
 
 ## Oracle design approach
 
@@ -244,7 +87,7 @@ Where the source model differs from Oracle capabilities or conventions, this pro
 
 - Oracle identifiers are stored in uppercase unless quoted
 - Schemas represent the main business domains
-- Surrogate keys use `NUMBER` values and Oracle sequences
+- Surrogate keys use `NUMBER` values and Oracle identity columns where applicable
 - Code and descriptive values use Oracle-supported character types
 - Referential integrity is enforced with primary and foreign keys
 - Check constraints are used for domain and status rules
@@ -256,67 +99,59 @@ Familiar AdventureWorks names should be retained where practical, but some names
 
 ## Repository layout
 
-The planned layout is:
+The current layout is:
 
 ```text
 AdventureWorks_ORA/
 ├── README.md
 ├── LICENSE
 ├── docs/
+│   ├── ORACLE_DATABASE_FREE.md
+│   ├── ORACLE_SCHEMA_MAPPING.md
 │   └── SQL_SERVER_STAGING.md
 └── scripts/
     ├── oracle/
-    │   ├── 01_create_schemas.sql
-    │   ├── 02_create_tables.sql
-    │   ├── 03_create_sequences.sql
-    │   ├── 04_load_seed_data.sql
-    │   ├── 05_create_constraints.sql
-    │   └── 06_create_example_objects.sql
+    │   ├── 00_create_schemas.sql
+    │   ├── 01_create_tables.sql
+    │   ├── 02_create_constraints.sql
+    │   ├── free/
+    │   │   ├── .env.example
+    │   │   └── docker-compose.yml
+    │   └── tests/
+    │       └── verify_tables.sql
     └── staging/
-        ├── docker-compose.yml
-        ├── restore_adventureworks.sql
-        └── export_adventureworks.sql
+        ├── .gitignore
+        └── docker-compose.yml
 ```
 
-Additional directories may be introduced for tests, Docker configuration, and sample applications.
+Additional directories may be introduced for seed data, other Oracle object types, and sample applications.
 
 ## Prerequisites
 
-An implementation will require:
+You need access to an Oracle Database instance. A local installation is optional; if you already have a cloud Oracle Database, use its connection details and skip local setup. For an optional local Oracle Database Free container, see [the setup guide](docs/ORACLE_DATABASE_FREE.md).
+
+The project implementation will require:
 
 - Oracle Database 19c or later, or a compatible Oracle Database environment
 - An Oracle user with permission to create the required schemas and objects
 - SQLcl or SQL*Plus
 - An Oracle service name or an Easy Connect connection string
-- Docker for the optional SQL Server staging environment
-- SQL Server tools such as `sqlcmd` for restoring and querying the staging database
-
-Oracle Database Free can also be used for local development if it supports the features used by the repository.
 
 ## Getting started
 
-Detailed installation instructions will be included with the schema scripts.
-
-The intended workflow is to create a dedicated Oracle database or pluggable database, create separate application and domain schemas, and run the ordered scripts from the `scripts/oracle/` directory.
-
-For the SQL Server staging source:
-
-1. Start Docker and create the SQL Server container.
-2. Download `AdventureWorks2025.bak` from the Microsoft sample repository.
-3. Restore it into SQL Server using `restore_adventureworks.sql`.
-4. Query or export the source structure and data using `export_adventureworks.sql`.
-5. Convert the output into Oracle-compatible DDL and seed-data files.
-
-In Oracle, load the seed data before enabling referential constraints. Run constraint creation only after all required parent and child records exist. Passwords and connection values should be supplied for each environment and must not be committed to the repository.
-
-Example connection commands will use SQLcl or SQL*Plus in this form:
+The current Oracle build creates an empty schema. Connect to the target pluggable database as an administrator with privileges to create users and objects in other schemas (for example, `SYSTEM` with the `DBA` role), then run the scripts in order:
 
 ```text
-sql -user adventureworks/your_password@host:1521/service_name
-sqlplus adventureworks/your_password@host:1521/service_name
+sqlplus system@//localhost:1521/FREEPDB1
+@scripts/oracle/00_create_schemas.sql
+@scripts/oracle/01_create_tables.sql
+@scripts/oracle/02_create_constraints.sql
+@scripts/oracle/tests/verify_tables.sql
 ```
 
-An administrator can create the required users and grant their privileges before the build scripts are run.
+SQL*Plus prompts for the administrator password, then `00_create_schemas.sql` prompts once for a password shared by the six sample schema owners. Use a test-only password for local development; never commit passwords. For a cloud database, replace the service address and use its authorized PDB administrator. Run the verification script as an administrator so its catalog queries can see all six owners.
+
+The scripts create tables without importing data. Run `02_create_constraints.sql` after the table script; all created constraints are enabled and validated. The test fails if any table contains rows or if the expected table, column, and constraint inventory is missing.
 
 ## Data and compatibility
 
@@ -324,12 +159,14 @@ Seed data is intended to be representative and sufficient for examples, not an e
 
 Some AdventureWorks features cannot or should not be reproduced exactly on Oracle. Differences may include:
 
-- SQL Server identity columns versus Oracle sequences
+- SQL Server identity columns versus Oracle identity columns
 - SQL Server computed columns versus Oracle virtual columns or views
 - SQL Server hierarchical identifiers versus Oracle relational or hierarchical alternatives
 - SQL Server-specific CLR, geography, or file-stream objects
 - SQL Server database roles versus Oracle users and roles
 - Different identifier, string, date, and precision behavior
+
+See [the Oracle schema mapping](docs/ORACLE_SCHEMA_MAPPING.md) for the current object inventory, datatype mappings, and known differences.
 
 ## Contributing
 
