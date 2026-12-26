@@ -225,7 +225,7 @@ CREATE TABLE Production.Document (
     Owner NUMBER(10,0) NOT NULL,
     FolderFlag NUMBER(1,0) DEFAULT 0 NOT NULL,
     FileName NVARCHAR2(400) NOT NULL,
-    FileExtension NVARCHAR2(8) NOT NULL,
+    FileExtension NVARCHAR2(8),
     Revision NCHAR(5) NOT NULL,
     ChangeNumber NUMBER(10,0) DEFAULT 0 NOT NULL,
     Status NUMBER(3,0) NOT NULL,

@@ -1,0 +1,86 @@
+# Oracle Data Pump backup
+
+The primary database artifact is an Oracle Data Pump schema export (`.dmp`),
+not Microsoft's SQL Server `.bak` file. It contains the six AdventureWorks
+owners and their data and Oracle objects. SQL Server is not needed to restore
+this export.
+
+## Create a backup from local Oracle Free
+
+After loading the data, applying the integrity constraints, creating
+secondary indexes and installing the Oracle program objects, run:
+
+```sh
+bash scripts/oracle/export_datapump.sh
+```
+
+The script prompts for the local Oracle `SYSTEM` password, exports the six
+owners, copies the dump and log into `backups/`, and prints the dump size and
+SHA-256 checksum. It excludes Oracle user definitions so schema password
+hashes are not embedded; create the six owner accounts separately when
+restoring. It uses the database's native Data Pump compatibility level so XML
+columns are included. It defaults to the container name `oracle-free` and PDB
+`FREEPDB1`. Override these if needed:
+
+```sh
+ORACLE_CONTAINER=adventureworks-oracle-free ORACLE_PDB=FREEPDB1 \
+  bash scripts/oracle/export_datapump.sh
+```
+
+Dump and log files in `backups/` are ignored by Git so a large binary is not
+added to normal source history. Publish a validated dump as a GitHub Release
+asset if a downloadable copy is desired.
+
+## Restore
+
+Restore into a new or empty Oracle PDB. Create the six owner accounts first
+with `scripts/oracle/00_create_schemas.sql`; do **not** pre-create the tables
+or constraints, because those objects and their data are in the dump.
+
+For the local Oracle Free container, first locate its Data Pump directory:
+
+```sql
+ALTER SESSION SET CONTAINER = FREEPDB1;
+SELECT directory_path
+FROM dba_directories
+WHERE directory_name = 'DATA_PUMP_DIR';
+```
+
+Copy the dump into that directory in the Oracle container:
+
+```sh
+docker cp backups/AdventureWorks2025_Oracle_<timestamp>.dmp \
+  oracle-free:<DATA_PUMP_DIR>
+```
+
+Replace `<DATA_PUMP_DIR>` with the directory path returned by the SQL query.
+
+Then connect to the target PDB and import the six schemas:
+
+```sh
+impdp system@//localhost:1521/FREEPDB1 \
+  schemas=DBO,HUMANRESOURCES,PERSON,PRODUCTION,PURCHASING,SALES \
+  directory=DATA_PUMP_DIR \
+  dumpfile=AdventureWorks2025_Oracle_<timestamp>.dmp \
+  logfile=AdventureWorks2025_Oracle_import.log
+```
+
+Enter the `SYSTEM` password when prompted. For other Oracle installations, use
+their Data Pump directory and PDB service. The generated artifact is from the
+current Oracle Database Free release and is not certified for import into
+older Oracle releases; use the SQL migration scripts when targeting an older
+database. After import, run
+`scripts/oracle/07_create_ddl_audit_trigger.sql` as SYSDBA
+to ensure the database-level trigger is installed; schema-mode exports do not
+include SYS-owned database-level trigger metadata. Then run
+`verify_tables.sql`, `verify_data.sql`, and `verify_objects.sql`.
+The target must have the Oracle Spatial capability used by
+`MDSYS.SDO_GEOMETRY`.
+
+## Verify an export
+
+The export log should end with a successful job-completion message. Record the
+SHA-256 printed by the export script alongside any published release asset.
+The dump can also be parsed without importing or changing objects by running
+Data Pump Import with `SQLFILE=<output.sql>` against a test PDB; `SQLFILE`
+writes the DDL preview without executing it.

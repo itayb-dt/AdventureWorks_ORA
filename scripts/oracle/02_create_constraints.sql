@@ -1,8 +1,8 @@
 -- Primary keys, unique constraints, foreign keys, and static check constraints
 -- from AdventureWorks2025. Run after 00_create_schemas.sql and 01_create_tables.sql
 -- as a PDB administrator. Source rows are not required; constraints are enabled.
--- Two time-dependent SQL Server checks are deferred because Oracle CHECK constraints
--- cannot use SYSDATE: CK_Employee_BirthDate and CK_Employee_HireDate.
+-- Two time-dependent SQL Server checks are enforced by row triggers because
+-- Oracle CHECK constraints cannot use SYSDATE.
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 SET DEFINE OFF;
 
@@ -189,7 +189,8 @@ ALTER TABLE SALES.SPECIALOFFERPRODUCT ADD CONSTRAINT FK_SPECIALOFFERPRODUC_DE710
 ALTER TABLE SALES.STORE ADD CONSTRAINT FK_STORE_BUSINESSENTI_8EBCA831 FOREIGN KEY (BUSINESSENTITYID) REFERENCES PERSON.BUSINESSENTITY (BUSINESSENTITYID) ENABLE VALIDATE;
 ALTER TABLE SALES.STORE ADD CONSTRAINT FK_STORE_SALESPERSON__08764ED0 FOREIGN KEY (SALESPERSONID) REFERENCES SALES.SALESPERSON (BUSINESSENTITYID) ENABLE VALIDATE;
 
--- Static check constraints. Two date-relative checks are deferred to trigger work.
+-- Static check constraints. The two date-relative checks are implemented in
+-- scripts/oracle/05_create_triggers.sql.
 ALTER TABLE HUMANRESOURCES.EMPLOYEE ADD CONSTRAINT CK_EMPLOYEE_GENDER CHECK (upper(Gender)='F' OR upper(Gender)='M') ENABLE VALIDATE;
 ALTER TABLE HUMANRESOURCES.EMPLOYEE ADD CONSTRAINT CK_EMPLOYEE_MARITALSTATUS CHECK (upper(MaritalStatus)='S' OR upper(MaritalStatus)='M') ENABLE VALIDATE;
 ALTER TABLE HUMANRESOURCES.EMPLOYEE ADD CONSTRAINT CK_EMPLOYEE_SICKLEAVEHOURS CHECK (SickLeaveHours>=(0) AND SickLeaveHours<=(120)) ENABLE VALIDATE;

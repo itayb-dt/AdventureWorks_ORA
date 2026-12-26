@@ -1,4 +1,4 @@
--- Sanity test for the empty AdventureWorks2025 Oracle table schema.
+-- Sanity test for the AdventureWorks2025 Oracle table schema.
 -- Run after 00_create_schemas.sql, 01_create_tables.sql, and 02_create_constraints.sql.
 -- Connect as a PDB administrator so ALL_* catalog views include all six owners.
 WHENEVER SQLERROR EXIT SQL.SQLCODE
@@ -7,14 +7,20 @@ SET DEFINE OFF
 DECLARE
   l_count PLS_INTEGER;
   l_missing_columns PLS_INTEGER := 0;
-  l_row_count PLS_INTEGER;
+  l_nullable VARCHAR2(1);
 BEGIN
   SELECT COUNT(*) INTO l_count FROM all_users WHERE username IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES');
   IF l_count <> 6 THEN RAISE_APPLICATION_ERROR(-20001, 'Expected 6 source-schema owners; found ' || l_count); END IF;
   SELECT COUNT(*) INTO l_count FROM all_tables WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES');
   IF l_count <> 71 THEN RAISE_APPLICATION_ERROR(-20002, 'Expected 71 tables; found ' || l_count); END IF;
-  SELECT COUNT(*) INTO l_count FROM all_tab_columns WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES');
+  SELECT COUNT(*) INTO l_count
+  FROM all_tab_columns c
+  JOIN all_tables t ON t.owner = c.owner AND t.table_name = c.table_name
+  WHERE c.owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES');
   IF l_count <> 486 THEN RAISE_APPLICATION_ERROR(-20003, 'Expected 486 table columns; found ' || l_count); END IF;
+  SELECT nullable INTO l_nullable FROM all_tab_columns
+  WHERE owner = 'PRODUCTION' AND table_name = 'DOCUMENT' AND column_name = 'FILEEXTENSION';
+  IF l_nullable <> 'Y' THEN RAISE_APPLICATION_ERROR(-20013, 'PRODUCTION.DOCUMENT.FILEEXTENSION must be nullable to represent source empty strings.'); END IF;
   FOR c IN (
     SELECT owner_name, table_name, column_name FROM (
       SELECT 'DBO' owner_name, 'AWBUILDVERSION' table_name, 'DATABASEVERSION' column_name FROM dual
@@ -512,7 +518,12 @@ BEGIN
   IF l_missing_columns <> 0 THEN RAISE_APPLICATION_ERROR(-20004, 'Missing expected table columns: ' || l_missing_columns); END IF;
   SELECT COUNT(*) INTO l_count FROM all_tab_identity_cols WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES');
   IF l_count <> 39 THEN RAISE_APPLICATION_ERROR(-20005, 'Expected 39 identity columns; found ' || l_count); END IF;
-  SELECT COUNT(*) INTO l_count FROM all_tab_cols WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES') AND virtual_column = 'YES' AND data_type <> 'XMLTYPE';
+  SELECT COUNT(*) INTO l_count
+  FROM all_tab_cols c
+  JOIN all_tables t ON t.owner = c.owner AND t.table_name = c.table_name
+  WHERE c.owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES')
+    AND c.virtual_column = 'YES'
+    AND c.data_type <> 'XMLTYPE';
   IF l_count <> 10 THEN RAISE_APPLICATION_ERROR(-20006, 'Expected 10 computed/virtual columns; found ' || l_count); END IF;
   SELECT COUNT(*) INTO l_count FROM all_constraints WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES') AND constraint_type IN ('P','U');
   IF l_count <> 72 THEN RAISE_APPLICATION_ERROR(-20007, 'Expected 72 primary/unique constraints; found ' || l_count); END IF;
@@ -524,11 +535,7 @@ BEGIN
   IF l_count <> 11 THEN RAISE_APPLICATION_ERROR(-20012, 'Expected 11 source bit-domain checks; found ' || l_count); END IF;
   SELECT COUNT(*) INTO l_count FROM all_constraints WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES') AND (constraint_type IN ('P','U','R') OR (constraint_type = 'C' AND generated = 'USER NAME' AND constraint_name LIKE 'CK_%')) AND (status <> 'ENABLED' OR validated <> 'VALIDATED');
   IF l_count <> 0 THEN RAISE_APPLICATION_ERROR(-20010, 'Found disabled or unvalidated source constraints: ' || l_count); END IF;
-  FOR t IN (SELECT owner, table_name FROM all_tables WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES')) LOOP
-    EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM ' || t.owner || '.' || t.table_name INTO l_row_count;
-    IF l_row_count <> 0 THEN RAISE_APPLICATION_ERROR(-20011, 'Expected empty table, found rows in ' || t.owner || '.' || t.table_name || ': ' || l_row_count); END IF;
-  END LOOP;
-  DBMS_OUTPUT.PUT_LINE('PASS: 6 owners, 71 empty tables, 486 expected columns, 39 identity columns, 10 virtual columns, 72 primary/unique keys, 90 foreign keys, 87 static checks, and 11 bit-domain checks.');
-  DBMS_OUTPUT.PUT_LINE('Note: the two time-dependent Employee date checks are intentionally deferred to trigger work.');
+  DBMS_OUTPUT.PUT_LINE('PASS: 6 owners, 71 tables, 486 expected columns, 39 identity columns, 10 virtual columns, 72 primary/unique keys, 90 foreign keys, 87 static checks, and 11 bit-domain checks.');
+  DBMS_OUTPUT.PUT_LINE('The two time-dependent Employee date checks are enforced by Oracle triggers.');
 END;
 /
