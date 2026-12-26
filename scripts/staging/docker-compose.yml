@@ -1,0 +1,19 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    platform: linux/amd64
+    container_name: adventureworks-mssql-2025
+    hostname: adventureworks-mssql-2025
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "AdventureWorks123!"
+    ports:
+      - "1433:1433"
+    volumes:
+      - adventureworks_mssql_data:/var/opt/mssql
+      - ./backup:/var/opt/mssql/backup
+    restart: unless-stopped
+
+volumes:
+  adventureworks_mssql_data:
