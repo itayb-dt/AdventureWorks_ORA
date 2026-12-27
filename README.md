@@ -8,7 +8,7 @@ The goal is to preserve the familiar AdventureWorks business domains and learnin
 
 ## Get the database
 
-- **Populated database:** Download the project's [prebuilt Oracle backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp) and follow the [restore guide](docs/ORACLE_BACKUP.md).
+- **Populated database:** Download the [prebuilt high-volume Oracle backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp) (about 663.5 MiB) and follow the [restore guide](docs/ORACLE_BACKUP.md).
 - **Empty schema:** Run [`00_create_schemas.sql`](scripts/oracle/00_create_schemas.sql) and [`01_create_tables.sql`](scripts/oracle/01_create_tables.sql); see the [migration guide](docs/ORACLE_DATA_MIGRATION.md) for the full process. No standalone base seed-data files are provided, so loading the Microsoft sample requires SQL Server staging. The optional high-volume sales workload is generated separately by an Oracle SQL script after the base load.
 
 ## Purpose
@@ -187,7 +187,7 @@ database, use it as the target and skip the optional local Oracle setup.
 
 To generate a portable Oracle Data Pump backup after the full build, see
 [the backup guide](docs/ORACLE_BACKUP.md), or download the
-[prebuilt Oracle Data Pump backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp).
+[prebuilt high-volume Oracle Data Pump backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp).
 The `.dmp` file is kept out of normal Git history.
 
 ## Data and compatibility

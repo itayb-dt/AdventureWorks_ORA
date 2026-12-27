@@ -36,6 +36,19 @@ It contains 71 tables and 760,167 rows and was exported from Oracle AI Database
 SHA-256:
 `05dfbf961efe389013e67a8f358f6469eaecc6687bd6c95411417b57a71506a8`
 
+## High-volume 2026 backup
+
+The latest [GitHub Release asset](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp)
+contains the same 760,167-row Microsoft sample baseline plus one million
+synthetic 2026 order headers, four million order details, and four million
+matching transaction-history rows. The verified export contains **9,760,225
+rows total**, including DDL audit records, and is **695,660,544 bytes**
+(about 663.5 MiB). Sales-order headers are monthly interval-partitioned and
+details are reference-partitioned.
+
+SHA-256:
+`f70d855b5be8c96ac18c2879cf9496f2a257dc85117b15e7e99f81147bf1f8eb`
+
 ## Restore
 
 Restore into a new or empty Oracle PDB. Create the six owner accounts first
