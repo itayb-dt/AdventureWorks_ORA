@@ -120,13 +120,42 @@ BEGIN
   WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES');
   IF l_count <> 164 THEN RAISE_APPLICATION_ERROR(-20205, 'Expected 164 valid indexes including constraint indexes; found ' || l_count); END IF;
   SELECT COUNT(*) INTO l_count
-  FROM all_indexes
-  WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES')
-    AND status <> 'VALID';
-  IF l_count <> 0 THEN RAISE_APPLICATION_ERROR(-20206, 'Found ' || l_count || ' invalid indexes.'); END IF;
+  FROM all_indexes i
+  WHERE i.owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES')
+    AND (
+      (i.partitioned = 'NO' AND i.status <> 'VALID')
+      OR (
+        i.partitioned = 'YES'
+        AND (
+          NOT EXISTS (
+            SELECT 1
+            FROM all_ind_partitions p
+            WHERE p.index_owner = i.owner
+              AND p.index_name = i.index_name
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM all_ind_partitions p
+            WHERE p.index_owner = i.owner
+              AND p.index_name = i.index_name
+              AND p.status <> 'USABLE'
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM all_ind_subpartitions sp
+            WHERE sp.index_owner = i.owner
+              AND sp.index_name = i.index_name
+              AND sp.status <> 'USABLE'
+          )
+        )
+      )
+    );
+  IF l_count <> 0 THEN
+    RAISE_APPLICATION_ERROR(-20206, 'Found ' || l_count || ' unusable indexes or index partitions.');
+  END IF;
 
   IF l_missing <> 0 THEN RAISE_APPLICATION_ERROR(-20207, 'Missing or invalid program objects: ' || l_missing); END IF;
   IF l_view_errors <> 0 THEN RAISE_APPLICATION_ERROR(-20208, 'Views that could not be queried: ' || l_view_errors); END IF;
-  DBMS_OUTPUT.PUT_LINE('PASS: 20 queryable views, 11 functions, 10 procedures, 10 table triggers, one database DDL trigger and 164 valid indexes.');
+  DBMS_OUTPUT.PUT_LINE('PASS: 20 queryable views, 11 functions, 10 procedures, 10 table triggers, one database DDL trigger and 164 usable indexes.');
 END;
 /

@@ -7,6 +7,11 @@ SQL Server source; the complete check is in
 conversions are documented once in
 [`ORACLE_SCHEMA_MAPPING.md`](ORACLE_SCHEMA_MAPPING.md).
 
+The row counts below describe the Microsoft source dataset. The optional
+high-volume generator adds synthetic rows to `SALES.SALESORDERHEADER`,
+`SALES.SALESORDERDETAIL`, and `PRODUCTION.TRANSACTIONHISTORY`; DDL audit rows
+also vary with setup operations.
+
 | Oracle owner | Table | Description | Rows | Table-specific migration notes |
 | --- | --- | --- | ---: | --- |
 | `DBO` | `AWBUILDVERSION` | Sample database version and release metadata. | 1 | Source column `Database Version` is `DATABASEVERSION` in Oracle. |

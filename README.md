@@ -9,7 +9,7 @@ The goal is to preserve the familiar AdventureWorks business domains and learnin
 ## Get the database
 
 - **Populated database:** Download the project's [prebuilt Oracle backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp) and follow the [restore guide](docs/ORACLE_BACKUP.md).
-- **Empty schema:** Run [`00_create_schemas.sql`](scripts/oracle/00_create_schemas.sql) and [`01_create_tables.sql`](scripts/oracle/01_create_tables.sql); see the [migration guide](docs/ORACLE_DATA_MIGRATION.md) for the full process. No standalone seed-data files are currently provided, so populating these tables requires the SQL Server staging migration.
+- **Empty schema:** Run [`00_create_schemas.sql`](scripts/oracle/00_create_schemas.sql) and [`01_create_tables.sql`](scripts/oracle/01_create_tables.sql); see the [migration guide](docs/ORACLE_DATA_MIGRATION.md) for the full process. No standalone base seed-data files are provided, so loading the Microsoft sample requires SQL Server staging. The optional high-volume sales workload is generated separately by an Oracle SQL script after the base load.
 
 ## Purpose
 
@@ -38,7 +38,8 @@ This repository provides the corresponding Oracle implementation.
 ## Project status
 
 - **Schemas and tables:** Six AdventureWorks domain owners; 71 tables and 486 columns.
-- **Data:** A migration script loads **760,167 rows across 71 tables** from the current Microsoft sample.
+- **Data:** The Microsoft source baseline has **760,167 rows**. The optional 2026 workload adds 1,000,000 order headers, 4,000,000 details, and 4,000,000 corresponding transaction-history rows.
+- **Partitioning:** Sales order headers use monthly interval partitions; details use reference partitioning by their order foreign key.
 - **Integrity:** 71 primary keys, one unique key, 90 foreign keys, and check constraints.
 - **Program objects:** 20 views, 11 functions, 10 procedures, 10 table triggers, and one database DDL audit trigger.
 - **Indexes:** 92 secondary B-tree indexes.
@@ -127,6 +128,7 @@ AdventureWorks_ORA/
 │   ├── ORACLE_BACKUP.md
 │   ├── ORACLE_DATA_MIGRATION.md
 │   ├── ORACLE_OBJECT_MAPPING.md
+│   ├── PROJECT_PROGRESS.md
 │   ├── ORACLE_SCHEMA_MAPPING.md
 │   ├── ORACLE_TABLE_CATALOG.md
 │   └── SQL_SERVER_STAGING.md
@@ -140,6 +142,7 @@ AdventureWorks_ORA/
     │   ├── 05_create_triggers.sql
     │   ├── 06_create_indexes.sql
     │   ├── 07_create_ddl_audit_trigger.sql
+    │   ├── 08_generate_sales_orders.sql
     │   ├── export_datapump.sh
     │   ├── load_from_mssql.py
     │   ├── requirements-migration.txt
@@ -149,6 +152,7 @@ AdventureWorks_ORA/
     │   └── tests/
     │       ├── test_load_from_mssql.py
     │       ├── verify_data.sql
+    │       ├── verify_generated_sales_orders.sql
     │       ├── verify_objects.sql
     │       └── verify_tables.sql
     └── staging/
@@ -188,8 +192,10 @@ The `.dmp` file is kept out of normal Git history.
 
 ## Data and compatibility
 
-The current load uses Microsoft's AdventureWorks2025 OLTP sample data. It is
-not a generated dataset and is not a byte-for-byte SQL Server database copy.
+The base load uses Microsoft's AdventureWorks2025 OLTP sample data. The
+optional high-volume workload is synthetic demo data for October through
+December 2026; it is not additional Microsoft source data. This project is
+not a byte-for-byte SQL Server database copy.
 
 Some AdventureWorks features cannot or should not be reproduced exactly on Oracle. Differences may include:
 

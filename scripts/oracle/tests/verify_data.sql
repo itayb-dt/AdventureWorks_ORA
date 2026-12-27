@@ -1,5 +1,5 @@
--- Compare loaded Oracle row counts against the current AdventureWorks2025 source backup.
--- Run after load_from_mssql.py as a PDB administrator.
+-- Compare Oracle row counts against AdventureWorks2025 plus optional generated sales-order data.
+-- Run after the base load or the synthetic sales-order generator as a PDB administrator.
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 SET SERVEROUTPUT ON
 SET DEFINE OFF
@@ -7,7 +7,22 @@ DECLARE
   l_actual PLS_INTEGER;
   l_total_rows NUMBER := 0;
   l_mismatches PLS_INTEGER := 0;
+  l_generated_headers NUMBER := 0;
+  l_generated_details NUMBER := 0;
+  l_database_log_extra NUMBER := 0;
+  l_expected_rows NUMBER;
 BEGIN
+  SELECT COUNT(*)
+    INTO l_generated_headers
+    FROM SALES.SALESORDERHEADER
+   WHERE PurchaseOrderNumber LIKE 'AWGEN-2026%';
+
+  SELECT COUNT(*)
+    INTO l_generated_details
+    FROM SALES.SALESORDERDETAIL d
+    JOIN SALES.SALESORDERHEADER h ON h.SalesOrderID = d.SalesOrderID
+   WHERE h.PurchaseOrderNumber LIKE 'AWGEN-2026%';
+
   FOR r IN (
     SELECT owner_name, table_name, expected_rows FROM (
       SELECT 'DBO' owner_name, 'AWBUILDVERSION' table_name, 1 expected_rows FROM dual
@@ -84,15 +99,38 @@ BEGIN
     )
   ) LOOP
     EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM "' || r.owner_name || '"."' || r.table_name || '"' INTO l_actual;
-    IF l_actual <> r.expected_rows THEN DBMS_OUTPUT.PUT_LINE(r.owner_name || '.' || r.table_name || ': expected ' || r.expected_rows || ' rows, found ' || l_actual); l_mismatches := l_mismatches + 1; END IF;
+    l_expected_rows := r.expected_rows;
+    IF r.owner_name = 'DBO' AND r.table_name = 'DATABASELOG' THEN
+      IF l_actual < r.expected_rows THEN
+        l_expected_rows := r.expected_rows;
+      ELSE
+        l_database_log_extra := l_actual - r.expected_rows;
+        l_expected_rows := l_actual;
+      END IF;
+    ELSIF r.owner_name = 'SALES' AND r.table_name = 'SALESORDERHEADER' THEN
+      l_expected_rows := l_expected_rows + l_generated_headers;
+    ELSIF r.owner_name = 'SALES' AND r.table_name = 'SALESORDERDETAIL' THEN
+      l_expected_rows := l_expected_rows + l_generated_details;
+    ELSIF r.owner_name = 'PRODUCTION' AND r.table_name = 'TRANSACTIONHISTORY' THEN
+      l_expected_rows := l_expected_rows + l_generated_details;
+    END IF;
+    IF l_actual <> l_expected_rows THEN DBMS_OUTPUT.PUT_LINE(r.owner_name || '.' || r.table_name || ': expected ' || l_expected_rows || ' rows, found ' || l_actual); l_mismatches := l_mismatches + 1; END IF;
     l_total_rows := l_total_rows + l_actual;
   END LOOP;
   IF l_mismatches <> 0 THEN RAISE_APPLICATION_ERROR(-20101, 'Oracle row-count mismatches: ' || l_mismatches); END IF;
-  IF l_total_rows <> 760167 THEN RAISE_APPLICATION_ERROR(-20102, 'Expected 760167 total rows; found ' || l_total_rows); END IF;
+  IF l_total_rows <> 760167 + l_database_log_extra + l_generated_headers + (2 * l_generated_details) THEN
+    RAISE_APPLICATION_ERROR(-20102, 'Unexpected total row count: ' || l_total_rows);
+  END IF;
   SELECT COUNT(*) INTO l_actual FROM all_constraints WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES') AND constraint_type = 'R' AND status = 'ENABLED' AND validated = 'VALIDATED';
   IF l_actual <> 90 THEN RAISE_APPLICATION_ERROR(-20103, 'Expected 90 enabled and validated foreign keys; found ' || l_actual); END IF;
   SELECT COUNT(*) INTO l_actual FROM all_constraints WHERE owner IN ('DBO','HUMANRESOURCES','PERSON','PRODUCTION','PURCHASING','SALES') AND constraint_type IN ('P','U') AND status = 'ENABLED' AND validated = 'VALIDATED';
   IF l_actual <> 72 THEN RAISE_APPLICATION_ERROR(-20104, 'Expected 72 enabled and validated primary/unique keys; found ' || l_actual); END IF;
-  DBMS_OUTPUT.PUT_LINE('PASS: all 71 table row counts match AdventureWorks2025 (' || l_total_rows || ' rows); all 90 foreign keys and 72 primary/unique keys are enabled and validated.');
+  DBMS_OUTPUT.PUT_LINE(
+    'PASS: all 71 tables match AdventureWorks2025 plus ' || l_generated_headers ||
+    ' generated headers and ' || l_generated_details ||
+    ' generated details/transaction-history rows, plus ' || l_database_log_extra ||
+    ' DDL audit records (' || l_total_rows ||
+    ' total rows); all 90 foreign keys and 72 primary/unique keys are enabled and validated.'
+  );
 END;
 /

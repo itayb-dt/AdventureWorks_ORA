@@ -115,21 +115,59 @@ All three verification scripts must print `PASS` and finish successfully:
 - `verify_tables.sql` checks six owners, 71 tables, 486 columns, identity and
   virtual-column counts, and enabled/validated keys and checks.
 - `verify_data.sql` compares exact row counts for every table against the
-  current Microsoft backup, for **760,167 total rows**. It also verifies all
-  90 foreign keys and 72 primary/unique keys are enabled and validated.
+  current Microsoft backup (**760,167 baseline rows**), accounting for the
+  optional generated sales workload and additional DDL audit records. It also
+  verifies all 90 foreign keys and 72 primary/unique keys are enabled and
+  validated.
 - The index script creates 92 B-tree indexes. The eight source XML indexes
   are omitted, and one redundant unique source index is already enforced by
   an Oracle unique constraint. See the
   [schema mapping](ORACLE_SCHEMA_MAPPING.md) for details.
 - `verify_objects.sql` checks all 20 views, 11 functions, 10 procedures, 10
-  table triggers, one database DDL audit trigger, and 164 indexes; it also
-  queries each view.
+  table triggers, one database DDL audit trigger, and 164 usable indexes,
+  including partition-level usability for partitioned indexes; it also queries
+  each view.
 
 The sample has 70 nonempty tables. `DBO.ERRORLOG` is intentionally empty in
 the Microsoft backup. See the
 [table catalog](ORACLE_TABLE_CATALOG.md) for the per-table counts and
 migration notes. These are basic structural and data-presence checks, not a
 full application behavior or performance test.
+
+## Optional partitioned sales workload
+
+The optional generator adds one million synthetic 2026 order headers and four
+million detail lines, with one monthly batch for October, November, and
+December (through December 27). Each order has four detail lines. The existing
+sample data stays in place.
+
+It converts `SALES.SALESORDERHEADER` to monthly interval partitioning on
+`OrderDate` and reference-partitions `SALES.SALESORDERDETAIL` by its order
+foreign key. Older sample orders are retained in a history partition. Each
+generated detail also receives the transaction-history row and customer
+purchase-total update normally produced by the sales-detail trigger; the
+trigger is temporarily disabled during bulk inserts and re-enabled afterward.
+
+Run this only when the database has no concurrent writers. Connect to the
+target PDB as an administrator, after creating the schemas and loading the
+base data, then applying constraints, triggers, and indexes:
+
+```text
+@scripts/oracle/08_generate_sales_orders.sql 333333 333333 333334
+@scripts/oracle/tests/verify_generated_sales_orders.sql
+@scripts/oracle/tests/verify_data.sql
+```
+
+The three arguments are the October, November, and December header counts.
+The script can be rerun with the same counts; it skips complete months and
+extends complete orders if a monthly target is larger. The verifier checks
+row counts, month partitions, generated totals, transaction-history rows,
+and referential integrity.
+
+Oracle AI Database 26ai Free supports partitioning. Other Oracle editions and
+cloud services differ; check the target's
+[partitioning availability](https://docs.oracle.com/en/database/oracle/oracle-database/26/dblic/Licensing-Information.html)
+before using this optional workload.
 
 If Microsoft publishes a different AdventureWorks2025 backup, regenerate the
 expected counts in `verify_data.sql` and the
