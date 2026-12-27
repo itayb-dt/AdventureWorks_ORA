@@ -8,7 +8,8 @@ The goal is to preserve the familiar AdventureWorks business domains and learnin
 
 ## Get the database
 
-- **Populated database:** Download the [prebuilt high-volume Oracle backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp) (about 663.5 MiB) and follow the [restore guide](docs/ORACLE_BACKUP.md).
+- **Populated database (ZIP):** Download the [compressed Oracle backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp.zip) (about 174.8 MiB). Extract it locally before following the [restore guide](docs/ORACLE_BACKUP.md).
+- **Populated database (uncompressed):** Download the [Oracle Data Pump backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp) (about 663.5 MiB) and follow the [restore guide](docs/ORACLE_BACKUP.md).
 - **Empty schema:** Run [`00_create_schemas.sql`](scripts/oracle/00_create_schemas.sql) and [`01_create_tables.sql`](scripts/oracle/01_create_tables.sql); see the [migration guide](docs/ORACLE_DATA_MIGRATION.md) for the full process. No standalone base seed-data files are provided, so loading the Microsoft sample requires SQL Server staging. The optional high-volume sales workload is generated separately by an Oracle SQL script after the base load.
 
 ## Purpose

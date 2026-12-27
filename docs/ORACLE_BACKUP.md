@@ -27,9 +27,9 @@ ORACLE_CONTAINER=adventureworks-oracle-free ORACLE_PDB=FREEPDB1 \
   bash scripts/oracle/export_datapump.sh
 ```
 
-Dump and log files in `backups/` are ignored by Git so a large binary is not
-added to normal source history. A validated AdventureWorks2025 export is
-available as a [GitHub Release asset](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp).
+Dump, ZIP archive, and log files in `backups/` are ignored by Git so large
+binaries are not added to normal source history. A validated AdventureWorks2025
+export is available as a [GitHub Release asset](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp).
 It contains 71 tables and 760,167 rows and was exported from Oracle AI Database
 26ai. It is not certified for older Oracle releases.
 
@@ -38,16 +38,26 @@ SHA-256:
 
 ## High-volume 2026 backup
 
-The latest [GitHub Release asset](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp)
-contains the same 760,167-row Microsoft sample baseline plus one million
+The latest [GitHub Release](https://github.com/itayb-dt/AdventureWorks_ORA/releases/tag/oracle-backup-20261227)
+offers the same verified export in two formats:
+
+- [ZIP archive](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp.zip):
+  **183,248,455 bytes** (about 174.8 MiB). Extract this file locally to get the
+  `.dmp` before restoring.
+- [Uncompressed Data Pump dump](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261227/AdventureWorks2025_Oracle_20261227T131113Z.dmp):
+  **695,660,544 bytes** (about 663.5 MiB).
+
+Both contain the same 760,167-row Microsoft sample baseline plus one million
 synthetic 2026 order headers, four million order details, and four million
-matching transaction-history rows. The verified export contains **9,760,225
-rows total**, including DDL audit records, and is **695,660,544 bytes**
-(about 663.5 MiB). Sales-order headers are monthly interval-partitioned and
+matching transaction-history rows: **9,760,225 rows total**, including DDL
+audit records. Sales-order headers are monthly interval-partitioned and
 details are reference-partitioned.
 
-SHA-256:
+SHA-256 (uncompressed `.dmp`):
 `f70d855b5be8c96ac18c2879cf9496f2a257dc85117b15e7e99f81147bf1f8eb`
+
+SHA-256 (ZIP archive):
+`e9faacf68a29e3d583020c95982fc76431b22ecd6758baefe900b9e84a275437`
 
 ## Restore
 
@@ -64,7 +74,13 @@ FROM dba_directories
 WHERE directory_name = 'DATA_PUMP_DIR';
 ```
 
-Copy the dump into that directory in the Oracle container:
+If you downloaded the ZIP option, extract it first. For example:
+
+```sh
+unzip AdventureWorks2025_Oracle_20261227T131113Z.dmp.zip
+```
+
+Copy the resulting dump into that directory in the Oracle container:
 
 ```sh
 docker cp backups/AdventureWorks2025_Oracle_<timestamp>.dmp \
