@@ -28,8 +28,13 @@ ORACLE_CONTAINER=adventureworks-oracle-free ORACLE_PDB=FREEPDB1 \
 ```
 
 Dump and log files in `backups/` are ignored by Git so a large binary is not
-added to normal source history. Publish a validated dump as a GitHub Release
-asset if a downloadable copy is desired.
+added to normal source history. A validated AdventureWorks2025 export is
+available as a [GitHub Release asset](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp).
+It contains 71 tables and 760,167 rows and was exported from Oracle AI Database
+26ai. It is not certified for older Oracle releases.
+
+SHA-256:
+`05dfbf961efe389013e67a8f358f6469eaecc6687bd6c95411417b57a71506a8`
 
 ## Restore
 

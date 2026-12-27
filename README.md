@@ -167,8 +167,9 @@ and basic table/row-count verification. If you already have a cloud Oracle
 database, use it as the target and skip the optional local Oracle setup.
 
 To generate a portable Oracle Data Pump backup after the full build, see
-[the backup guide](docs/ORACLE_BACKUP.md). The `.dmp` file is kept out of
-normal Git history.
+[the backup guide](docs/ORACLE_BACKUP.md), or download the
+[prebuilt Oracle Data Pump backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp).
+The `.dmp` file is kept out of normal Git history.
 
 ## Data and compatibility
 
