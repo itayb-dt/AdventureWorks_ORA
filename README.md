@@ -6,6 +6,11 @@ The Oracle model and seed data will use the latest available Microsoft sample as
 
 The goal is to preserve the familiar AdventureWorks business domains and learning experience while using Oracle-native objects and conventions. This project is not a byte-for-byte import or a drop-in replacement for the Microsoft SQL Server implementation.
 
+## Get the database
+
+- **Populated database:** Download the project's [prebuilt Oracle backup](https://github.com/itayb-dt/AdventureWorks_ORA/releases/download/oracle-backup-20261226/AdventureWorks2025_Oracle_20261226T234849Z.dmp) and follow the [restore guide](docs/ORACLE_BACKUP.md).
+- **Empty schema:** Run [`00_create_schemas.sql`](scripts/oracle/00_create_schemas.sql) and [`01_create_tables.sql`](scripts/oracle/01_create_tables.sql); see the [migration guide](docs/ORACLE_DATA_MIGRATION.md) for the full process. No standalone seed-data files are currently provided, so populating these tables requires the SQL Server staging migration.
+
 ## Purpose
 
 This repository is intended to provide a small, repeatable sample database for:
@@ -20,22 +25,32 @@ This repository is intended to provide a small, repeatable sample database for:
 
 ## Unified demo environment
 
-Database monitoring tests and application demonstrations must use the same Oracle database build and seed-data set. This creates a unified demo experience across tutorials, applications, monitoring dashboards, and integration tests.
+At Dynatrace, we focus on database monitoring across vendors. These related
+projects provide AdventureWorks databases and monitoring demos for different
+database platforms:
 
-The demo environment should provide:
+- **Microsoft SQL Server (original Dynatrace demo):** [mssql_demo](https://github.com/itayb-dt/mssql_demo)
+- **PostgreSQL:** [AdventureWorks for Postgres](https://github.com/lorint/AdventureWorks-for-Postgres) (community project)
+- **MySQL:** [MySQL AdventureWorks](https://github.com/ISBIG-UH/adventureworks-mysql) (community project)
 
-- A repeatable Oracle database setup
-- A consistent set of known records and data relationships
-- Representative read, write, transaction, and reporting workloads
-- Simple monitoring scenarios that exercise SQL activity, wait events, locks, errors, and resource usage
-- An application configuration that connects to the Oracle database without environment-specific changes
-- Test data that can be reset to a known state before demonstrations or test runs
-
-Monitoring demonstrations should include both normal activity and controlled scenarios that produce measurable events, such as a running transaction, a blocked session, a slow query, or a recorded constraint violation. Avoid destructive or infrastructure-dependent scenarios unless they are documented and optional.
+This repository provides the corresponding Oracle implementation.
 
 ## Project status
 
-The current Oracle build defines six AdventureWorks domain owners and 71 tables with 486 columns. A migration script loads the current Microsoft sample data: **760,167 rows across 71 tables**. The integrity script adds 71 primary keys, one unique key, 90 foreign keys, and check constraints. The current object scripts also provide 20 views, 11 functions, 10 procedures, 10 table triggers, one database DDL audit trigger, and 92 secondary B-tree indexes. See the [Oracle table catalog](docs/ORACLE_TABLE_CATALOG.md) for per-table descriptions and row counts, the [object mapping](docs/ORACLE_OBJECT_MAPPING.md) for program-object adaptations, and the [Oracle schema mapping](docs/ORACLE_SCHEMA_MAPPING.md) for datatype adaptations and known limitations.
+- **Schemas and tables:** Six AdventureWorks domain owners; 71 tables and 486 columns.
+- **Data:** A migration script loads **760,167 rows across 71 tables** from the current Microsoft sample.
+- **Integrity:** 71 primary keys, one unique key, 90 foreign keys, and check constraints.
+- **Program objects:** 20 views, 11 functions, 10 procedures, 10 table triggers, and one database DDL audit trigger.
+- **Indexes:** 92 secondary B-tree indexes.
+- **Documentation:**
+  - [Oracle table catalog](docs/ORACLE_TABLE_CATALOG.md): per-table descriptions and row counts.
+  - [Object mapping](docs/ORACLE_OBJECT_MAPPING.md): program-object adaptations.
+  - [Oracle schema mapping](docs/ORACLE_SCHEMA_MAPPING.md): datatype adaptations and known limitations.
+
+## What's next
+
+See [project progress](docs/PROJECT_PROGRESS.md) for completed milestones,
+dates, and planned work.
 
 ## Intended scope
 
